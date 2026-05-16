@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enterprise Student Information Management System</title>
+    <!-- Inter Font Family for Professional Typography Layouts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div class="app-layout">
+        <!-- Main Dashboard Workspace -->
+        <main class="main-content">
+            <header class="dashboard-header">
+                <div class="header-titles">
+                    <h1>Student Directory</h1>
+                    <p class="subtitle">Manage academic profiles, enrollments, and status controls.</p>
+                </div>
+                <button class="btn btn-primary" onclick="openModal('create')">
+                    <span class="icon">+</span> Add Student Record
+                </button>
+            </header>
+
+            <!-- Table Workspace Wrapper Panel -->
+            <div class="card panel-container">
+                <div class="panel-header">
+                    <div class="search-box">
+                        <span class="search-icon">🔍</span>
+                        <input type="text" placeholder="Filter profiles by name, course, or email..." disabled>
+                    </div>
+                    <div class="panel-meta">
+                        <span class="badge badge-neutral" id="recordCount">Records: --</span>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Student ID</th>
+                                <th>Full Profile Identity</th>
+                                <th>Course / Major</th>
+                                <th>Academic Status</th>
+                                <th class="text-right">Action Framework</th>
+                            </tr>
+                        </thead>
+                        <tbody id="studentTableBody">
+                            <!-- Injected Dynamically by Client Script Routing -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Professional Layered Modal Window Component Overlay -->
+    <div id="studentModal" class="modal-overlay">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div>
+                    <h2 id="modalTitle">Create Student Entry</h2>
+                    <p class="modal-subtitle">Ensure field parameters conform to registration profiles.</p>
+                </div>
+                <button class="close-x-btn" onclick="closeModal()">&times;</button>
+            </div>
+            
+            <form id="studentForm" autocomplete="off">
+                <input type="hidden" id="studentId">
+                
+                <div class="form-grid">
+                    <div class="form-group full-width">
+                        <label for="studentName">Legal Full Name</label>
+                        <input type="text" id="studentName" required placeholder="e.g., Jamaica Rose T. Fabon">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="studentCourse">Academic Track / Course</label>
+                        <input type="text" id="studentCourse" required placeholder="e.g., BSIT">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="studentStatus">Enrollment Matrix</label>
+                        <select id="studentStatus" required>
+                            <option value="Active">Regular / Active</option>
+                            <option value="Pending">Pending Validation</option>
+                            <option value="Inactive">On Leave / Inactive</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group full-width">
+                        <label for="studentEmail">Institutional Email Address</label>
+                        <input type="email" id="studentEmail" required placeholder="e.g., student@institution.edu.ph">
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal()">Dismiss</button>
+                    <button type="submit" class="btn btn-primary">Commit Record</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = '/api/students';
+        const modal = document.getElementById('studentModal');
+        const studentForm = document.getElementById('studentForm');
+
+        async function fetchStudents() {
+            try {
+                const response = await fetch(API_URL);
+                const students = await response.json();
+                const tbody = document.getElementById('studentTableBody');
+                document.getElementById('recordCount').innerText = `Total: ${students.length} Records`;
+                tbody.innerHTML = '';
+
+                students.forEach(student => {
+                    // Normalize standard schema objects for status fallback values
+                    const currentStatus = student.status || "Active";
+                    let badgeClass = "badge-success";
+                    if (currentStatus === "Pending") badgeClass = "badge-warning";
+                    if (currentStatus === "Inactive") badgeClass = "badge-danger";
+
+                    tbody.innerHTML += `
+                        <tr>
+                            <td class="font-mono text-muted">#STU-${String(student.id).padStart(4, '0')}</td>
+                            <td>
+                                <div class="profile-cell">
+                                    <div class="avatar">${student.name.charAt(0).toUpperCase()}</div>
+                                    <div class="profile-info">
+                                        <span class="profile-name">${student.name}</span>
+                                        <span class="profile-subtext">${student.email}</span>
+                                    </div>
+                                </div>
+                            </td>
+                            <td><span class="course-tag">${student.course}</span></td>
+                            <td><span class="badge ${badgeClass}">${currentStatus}</span></td>
+                            <td class="text-right">
+                                <div class="action-btn-group">
+                                    <button class="action-icon-btn btn-edit-icon" title="Edit Entry" onclick="editStudent(${JSON.stringify(student).replace(/"/g, '&quot;')})">⚙️ Edit</button>
+                                    <button class="action-icon-btn btn-delete-icon" title="Purge Record" onclick="deleteStudent(${student.id})">🗑️ Delete</button>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                });
+            } catch (err) {
+                console.error("Critical failure during directory fetch processing:", err);
+            }
+        }
+
+        studentForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('studentId').value;
+            const name = document.getElementById('studentName').value;
+            const course = document.getElementById('studentCourse').value;
+            const email = document.getElementById('studentEmail').value;
+            const status = document.getElementById('studentStatus').value;
+
+            const studentData = { name, course, email, status };
+
+            try {
+                let response;
+                if (id) {
+                    response = await fetch(`${API_URL}/${id}`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(studentData)
+                    });
+                } else {
+                    response = await fetch(API_URL, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(studentData)
+                    });
+                }
+
+                if (response.ok) {
+                    closeModal();
+                    fetchStudents();
+                }
+            } catch (err) {
+                console.error("Transaction failed during persistence save step:", err);
+            }
+        });
+
+        async function deleteStudent(id) {
+            if (confirm("Are you absolute in your instruction to purge this profile entity from directory servers?")) {
+                try {
+                    const response = await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+                    if (response.ok) fetchStudents();
+                } catch (err) {
+                    console.error("Purge routine failure:", err);
+                }
+            }
+        }
+
+        function openModal(mode) {
+            modal.classList.add('active');
+            if (mode === 'create') {
+                document.getElementById('modalTitle').innerText = 'Create Student Entry';
+                studentForm.reset();
+                document.getElementById('studentId').value = '';
+            }
+        }
+
+        function editStudent(student) {
+            openModal('edit');
+            document.getElementById('modalTitle').innerText = 'Modify Profile Context';
+            document.getElementById('studentId').value = student.id;
+            document.getElementById('studentName').value = student.name;
+            document.getElementById('studentCourse').value = student.course;
+            document.getElementById('studentEmail').value = student.email;
+            document.getElementById('studentStatus').value = student.status || "Active";
+        }
+
+        function closeModal() {
+            modal.classList.remove('active');
+        }
+
+        window.onload = fetchStudents;
+    </script>
+</body>
+</html>
